@@ -8,6 +8,10 @@
 # Sources: github.com/josephradford/bede (prebuilt GHCR images; packages must be public).
 # MCP servers (bede-data-mcp, bede-workspace-mcp) are not deployed yet; bede-core
 # runs without them and says which tools were unavailable.
+#
+# Calendars (optional, read-only): ./data/bede/calendar holds calendars.json and
+# google-token.json. The tool is off until calendars.json exists. Setup is in the
+# bede repo: docs/superpowers/specs/2026-11-29-calendar-tool-design.md
 
 services:
   # One-shot: Docker creates bind-mount directories as root, but the bede images run
@@ -17,7 +21,7 @@ services:
     image: ghcr.io/josephradford/bede-data:latest
     container_name: bede-init
     user: root
-    entrypoint: ["sh", "-c", "mkdir -p /d/sqlite /d/vault && chown 1000:1000 /d /d/sqlite /d/vault"]
+    entrypoint: ["sh", "-c", "mkdir -p /d/sqlite /d/vault /d/calendar && chown 1000:1000 /d /d/sqlite /d/vault /d/calendar"]
     restart: "no"
     volumes:
       - ./data/bede:/d
@@ -66,6 +70,7 @@ services:
     volumes:
       - ./data/bede/CLAUDE.md:/app/CLAUDE.md:ro
       - ./data/bede/vault:/vault
+      - ./data/bede/calendar:/calendar:ro
       - ${VAULT_SSH_KEY_PATH:-/dev/null}:/home/bede/.ssh/vault_key:ro
     networks:
       - homeserver
