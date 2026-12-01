@@ -30,6 +30,8 @@ Self-hosted Docker Compose infrastructure stack: home automation, workflow autom
 | `make clean` | Remove containers/volumes (preserves ./data/) |
 | `make purge` | **DESTRUCTIVE** — removes everything including ./data/ |
 
+**Server secrets**: `scripts/set-server-secret.sh VARIABLE [service...]` (run from the dev machine in a real terminal) prompts with input hidden, updates the server's `.env` and recreates the named services. Use it instead of pasting secrets into chat or hand-written SSH one-liners. Enter the real value; it escapes `$` itself.
+
 **Odd jobs**: `make logs-odd-jobs` / `jobs-test` (local unit tests) / `jobs-probe` (check live fixture sources, writes nothing)
 
 **SSL**: `make ssl-setup` / `ssl-renew-test`
