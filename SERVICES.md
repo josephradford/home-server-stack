@@ -170,6 +170,12 @@ year and next; throttled, with 429 retry), and `game_types` to keep only the wan
 `series: [...]` can still pin ids the API doesn't return. If a refresh fails the old calendar keeps being served and the `OddJobsStale`
 alert fires after 3 days. Design: `docs/superpowers/specs/2026-10-07-odd-jobs-design.md`.
 
+### Personal Data
+
+#### Personal Data (health, screen time, browsing, podcasts)
+
+`personal-data` stores data the owner's devices send: iPhone health (Health Auto Export app, `POST /ingest/health`) and Mac screen time, Safari/YouTube history and podcasts (collector in the dotfiles repo, `POST /ingest/usage`). It runs on its own PostgreSQL (`personal-data-postgres`, not shared with Immich); `personal-data-backup` writes a nightly `pg_dump` to `data/personal-data/backups` (newest 14 kept, local only). Rows older than one year are deleted nightly. Access: `https://data.${DOMAIN}` (home/VPN only) with a bearer token per use (ingest, summary, read); only `/health` is open, and `/metrics` is not routed through Traefik. Alerts (`PersonalData*`) fire when a source or the backup goes stale. One-time directory prep is in `docker-compose.personal-data.yml`. Design: `docs/superpowers/specs/2026-12-01-personal-data-service-design.md`.
+
 ### Kitchen Kiosk
 
 #### Kitchen Kiosk API

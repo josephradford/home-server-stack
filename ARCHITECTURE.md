@@ -572,6 +572,7 @@ The stack uses multiple compose files for logical separation:
 - **docker-compose.kiosk.yml**: Kitchen kiosk (kiosk-api, kiosk-web)
 - **docker-compose.radmap.yml**: Radmap offline topo map PWA
 - **docker-compose.jobs.yml**: Odd jobs (odd-jobs fixture calendars)
+- **docker-compose.personal-data.yml**: Personal data (personal-data service, its PostgreSQL and nightly backup)
 
 The Makefile `COMPOSE` variable combines all of these files.
 

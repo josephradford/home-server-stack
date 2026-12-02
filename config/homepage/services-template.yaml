@@ -319,6 +319,14 @@
           server: my-docker
           showStats: true
 
+      - Personal Data:
+          icon: mdi-database-lock
+          href: https://data.{{HOMEPAGE_VAR_DOMAIN}}/health
+          description: Health, usage and podcast data collection
+          container: personal-data
+          server: my-docker
+          showStats: true
+
       - Kitchen Kiosk:
           icon: mdi-tablet-dashboard
           href: https://kiosk.{{HOMEPAGE_VAR_DOMAIN}}
