@@ -63,3 +63,26 @@ def conn(dsn):
         c.commit()
         yield c
         c.rollback()
+
+
+@pytest.fixture
+def settings(dsn):
+    from personal_data.config import Settings
+
+    return Settings(
+        database_url=dsn, timezone="Australia/Sydney",
+        ingest_token="ing", summary_token="sum", read_token="rd",
+    )
+
+
+@pytest.fixture
+def client(settings, conn):
+    from fastapi.testclient import TestClient
+
+    from personal_data.main import create_app
+
+    return TestClient(create_app(settings))
+
+
+def bearer(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
