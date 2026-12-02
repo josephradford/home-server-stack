@@ -85,6 +85,14 @@ scrape_configs:
     static_configs:
       - targets: ['odd-jobs:8080']
 
+  # personal-data: when each data source last arrived, retention and backup times.
+  # Not routed through Traefik; scraped directly on the Docker network.
+  - job_name: 'personal-data'
+    scrape_interval: 60s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['personal-data:8080']
+
   - job_name: 'unpoller'
     scrape_interval: 60s   # unpoller caches its output for 1 minute
     static_configs:

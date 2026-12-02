@@ -1,0 +1,94 @@
+# Personal data service: health, screen time, Safari/YouTube history and podcast
+# data collected from the owner's devices, kept in its own PostgreSQL. Readers
+# (Grafana, Homepage, the kiosk, Bede) come in later steps.
+# Design: docs/superpowers/specs/2026-12-01-personal-data-service-design.md
+#
+# One-time prep on the server (postgres and the backup job run as uid 999, the
+# postgres image's own user; the service reads the backups directory):
+#   mkdir -p data/personal-data/postgres data/personal-data/backups
+#   sudo chown 999:999 data/personal-data/postgres data/personal-data/backups
+#
+# The personal-data-db network is also joined by Grafana (docker-compose.monitoring.yml).
+
+services:
+  personal-data:
+    build: ./apps/personal-data
+    container_name: personal-data
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    networks:
+      - homeserver
+      - personal-data-db
+    environment:
+      TZ: ${TIMEZONE:-UTC}
+      TIMEZONE: ${TIMEZONE:-UTC}
+      PERSONAL_DATA_DATABASE_URL: host=personal-data-postgres dbname=personal_data user=personal_data password=${PERSONAL_DATA_POSTGRES_PASSWORD}
+      PERSONAL_DATA_INGEST_TOKEN: ${PERSONAL_DATA_INGEST_TOKEN:-}
+      PERSONAL_DATA_SUMMARY_TOKEN: ${PERSONAL_DATA_SUMMARY_TOKEN:-}
+      PERSONAL_DATA_READ_TOKEN: ${PERSONAL_DATA_READ_TOKEN:-}
+      PERSONAL_DATA_RETENTION_DAYS: ${PERSONAL_DATA_RETENTION_DAYS:-365}
+    volumes:
+      - ./data/personal-data/backups:/backups:ro   # read only, to report the newest backup's age
+    depends_on:
+      personal-data-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      # /metrics stays on the Docker network (Prometheus scrapes it directly).
+      - "traefik.http.routers.personal-data.rule=Host(`data.${DOMAIN}`) && !PathPrefix(`/metrics`)"
+      - "traefik.http.routers.personal-data.entrypoints=websecure"
+      - "traefik.http.routers.personal-data.tls=true"
+      - "traefik.http.services.personal-data.loadbalancer.server.port=8080"
+      # Local/VPN only; every data endpoint also needs a bearer token.
+      - "traefik.http.routers.personal-data.middlewares=admin-secure"
+
+  personal-data-postgres:
+    image: postgres:17
+    container_name: personal-data-postgres
+    restart: unless-stopped
+    networks:
+      - personal-data-db
+    environment:
+      POSTGRES_USER: personal_data
+      POSTGRES_DB: personal_data
+      POSTGRES_PASSWORD: ${PERSONAL_DATA_POSTGRES_PASSWORD}
+      TZ: ${TIMEZONE:-UTC}
+    volumes:
+      - ./data/personal-data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U personal_data -d personal_data"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  personal-data-backup:
+    image: postgres:17
+    container_name: personal-data-backup
+    restart: unless-stopped
+    networks:
+      - personal-data-db
+    environment:
+      POSTGRES_PASSWORD: ${PERSONAL_DATA_POSTGRES_PASSWORD}
+      TZ: ${TIMEZONE:-UTC}
+    entrypoint: ["/backup/backup.sh"]
+    volumes:
+      - ./apps/personal-data/backup:/backup:ro
+      - ./data/personal-data/backups:/backups
+    depends_on:
+      personal-data-postgres:
+        condition: service_healthy
+
+networks:
+  homeserver:
+    external: true
+    name: home-server-stack_homeserver
+  personal-data-db:
+    name: home-server-stack_personal-data-db
+    internal: true

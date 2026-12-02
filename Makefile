@@ -5,6 +5,7 @@
 .PHONY: logs-homepage logs-owntracks logs-icloudpd logs-immich logs-cwa
 .PHONY: library-digest-now
 .PHONY: logs-odd-jobs jobs-test jobs-probe
+.PHONY: logs-personal-data personal-data-test
 .PHONY: setup-certs test-domain-access
 .PHONY: ssl-setup ssl-renew-test
 .PHONY: ddns-setup ddns-update ddns-status
@@ -27,7 +28,7 @@
 # COMPOSE_CORE: Core + Network + Monitoring (used for operations that shouldn't restart dashboard or AI)
 # COMPOSE: All services including dashboard and AI (default for most operations)
 COMPOSE_CORE := docker compose -f docker-compose.yml -f docker-compose.network.yml -f docker-compose.monitoring.yml
-COMPOSE := docker compose -f docker-compose.yml -f docker-compose.network.yml -f docker-compose.monitoring.yml -f docker-compose.dashboard.yml -f docker-compose.photos.yml -f docker-compose.location.yml -f docker-compose.immich.yml -f docker-compose.library.yml -f docker-compose.kiosk.yml -f docker-compose.radmap.yml -f docker-compose.jobs.yml -f docker-compose.ai.yml
+COMPOSE := docker compose -f docker-compose.yml -f docker-compose.network.yml -f docker-compose.monitoring.yml -f docker-compose.dashboard.yml -f docker-compose.photos.yml -f docker-compose.location.yml -f docker-compose.immich.yml -f docker-compose.library.yml -f docker-compose.kiosk.yml -f docker-compose.radmap.yml -f docker-compose.jobs.yml -f docker-compose.ai.yml -f docker-compose.personal-data.yml
 
 # Default target - show help
 help:
@@ -61,6 +62,8 @@ help:
 	@echo "  make logs-owntracks     - Show OwnTracks Recorder logs only"
 	@echo "  make logs-cwa           - Show Calibre Web Archive logs only"
 	@echo "  make logs-odd-jobs      - Show odd-jobs logs only"
+	@echo "  make logs-personal-data - Show personal-data service, database and backup logs"
+	@echo "  make personal-data-test - Run personal-data tests (needs PostgreSQL 17 binaries)"
 	@echo "  make jobs-test          - Run odd-jobs unit tests (local venv)"
 	@echo "  make jobs-probe         - Check live fixture sources (writes nothing)"
 	@echo "  make library-digest-now - Run the reading digest once, immediately"
@@ -321,10 +324,17 @@ logs-immich:
 logs-cwa:
 	@$(COMPOSE) logs -f cwa
 
+logs-personal-data:
+	@$(COMPOSE) logs -f personal-data personal-data-postgres personal-data-backup
+
 logs-odd-jobs:
 	@$(COMPOSE) logs -f odd-jobs
 
 # Unit tests for the odd-jobs service; uses a local venv in apps/odd-jobs/.venv
+# Needs PostgreSQL 17 binaries on PATH (brew install postgresql@17); starts a throwaway server.
+personal-data-test:
+	@cd apps/personal-data && python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt && scripts/with-postgres.sh .venv/bin/python -m pytest -q
+
 jobs-test:
 	@cd apps/odd-jobs && python3 -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt && .venv/bin/python -m pytest -q
 

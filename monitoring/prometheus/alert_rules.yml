@@ -219,6 +219,58 @@ groups:
           summary: "odd-jobs job {{ $labels.name }} has not succeeded for 3 days"
           description: "Fixture calendars are stale. Check the source with `make jobs-probe` and `make logs-odd-jobs`; new seasons need new series ids in config/odd-jobs/calendars.yaml."
 
+      # personal-data: every source is seeded with the deploy time, so a source that never
+      # arrives still alerts. Podcasts and YouTube are not expected daily and have no alert.
+      - alert: PersonalDataHealthStale
+        expr: time() - personal_data_last_arrival_timestamp_seconds{source="health"} > 24 * 3600
+        for: 1h
+        labels:
+          severity: warning
+          category: availability
+        annotations:
+          summary: "No health data from the iPhone for 24 hours"
+          description: "Check the Health Auto Export app's automation and that the phone can reach data.DOMAIN (home network or VPN)."
+
+      - alert: PersonalDataUsageStale
+        expr: time() - personal_data_last_arrival_timestamp_seconds{source=~"screen_time_mac|screen_time_iphone|safari"} > 36 * 3600
+        for: 1h
+        labels:
+          severity: warning
+          category: availability
+        annotations:
+          summary: "No {{ $labels.source }} data for 36 hours"
+          description: "The Mac collector may not be running or may have lost Full Disk Access. Check its launchd job and spool directory."
+
+      - alert: PersonalDataBackupStale
+        expr: (time() - personal_data_last_backup_timestamp_seconds > 36 * 3600) or absent(personal_data_last_backup_timestamp_seconds)
+        for: 1h
+        labels:
+          severity: warning
+          category: availability
+        annotations:
+          summary: "No personal-data backup in the last 36 hours"
+          description: "Check `make logs-personal-data` for pg_dump errors. absent() makes a missing or empty backups directory alert too."
+
+      - alert: PersonalDataRetentionStale
+        expr: time() - personal_data_last_retention_success_timestamp_seconds > 48 * 3600
+        for: 1h
+        labels:
+          severity: warning
+          category: availability
+        annotations:
+          summary: "The personal-data retention job has not succeeded for 48 hours"
+          description: "Old data is not being deleted. Check `make logs-personal-data`."
+
+      - alert: PersonalDataDown
+        expr: up{job="personal-data"} == 0
+        for: 10m
+        labels:
+          severity: warning
+          category: availability
+        annotations:
+          summary: "personal-data is not responding"
+          description: "The stale-data alerts cannot fire while the service is down. Check `make status` and `make logs-personal-data`."
+
   # Note: the VPN runs on the UDR7, so there is no VPN service to monitor here.
 
   # Security Monitoring
