@@ -30,9 +30,15 @@ seconds_until_0230() {
     echo $((next - now))
 }
 
+# The database accepts connections before the service has created its tables, and
+# a dump taken then is empty but still counts as a backup.
+migrated() {
+    [ -n "$(psql -h "$HOST" -U personal_data -d personal_data -Atc 'SELECT 1 FROM schema_version LIMIT 1' 2>/dev/null)" ]
+}
+
 # First start (or a long outage): take a backup straight away if the newest is over a day old.
 if [ -z "$(find "$DIR" -name 'personal-data-*.dump' -mtime -1 2>/dev/null)" ]; then
-    until pg_isready -q -h "$HOST" -U personal_data; do sleep 5; done
+    until migrated; do sleep 5; done
     dump
 fi
 
