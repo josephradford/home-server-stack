@@ -44,6 +44,8 @@ services:
       - "traefik.http.routers.personal-data.rule=Host(`data.${DOMAIN}`) && !PathPrefix(`/metrics`)"
       - "traefik.http.routers.personal-data.entrypoints=websecure"
       - "traefik.http.routers.personal-data.tls=true"
+      # On two networks: without this Traefik may pick the one it cannot reach (504).
+      - "traefik.docker.network=home-server-stack_homeserver"
       - "traefik.http.services.personal-data.loadbalancer.server.port=8080"
       # Local/VPN only; every data endpoint also needs a bearer token.
       - "traefik.http.routers.personal-data.middlewares=admin-secure"
