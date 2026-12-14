@@ -27,6 +27,7 @@ services:
       PERSONAL_DATA_SUMMARY_TOKEN: ${PERSONAL_DATA_SUMMARY_TOKEN:-}
       PERSONAL_DATA_READ_TOKEN: ${PERSONAL_DATA_READ_TOKEN:-}
       PERSONAL_DATA_RETENTION_DAYS: ${PERSONAL_DATA_RETENTION_DAYS:-365}
+      PERSONAL_DATA_OWNTRACKS_URL: http://owntracks-recorder:8083
     volumes:
       - ./data/personal-data/backups:/backups:ro   # read only, to report the newest backup's age
     depends_on:

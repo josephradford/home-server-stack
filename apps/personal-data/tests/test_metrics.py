@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from fastapi.testclient import TestClient
 
+from personal_data import metrics
 from personal_data.main import create_app
 
 
@@ -46,3 +47,15 @@ def test_no_row_content_in_output(settings, conn, tmp_path):
     )
     conn.commit()
     assert "secret-domain" not in scrape(settings, backup_dir=str(tmp_path)).text
+
+
+def test_location_is_listed_as_an_arrival(settings, conn, monkeypatch):
+    monkeypatch.setattr(metrics, "latest_fix", lambda url: 1_800_000_000)
+    text = scrape(settings, owntracks_url="http://recorder").text
+    assert 'personal_data_last_arrival_timestamp_seconds{source="location"} 1.8e+09' in text
+
+
+def test_unknown_location_omits_location_only(settings, conn, monkeypatch):
+    monkeypatch.setattr(metrics, "latest_fix", lambda url: None)
+    text = scrape(settings, owntracks_url="http://recorder").text
+    assert 'source="location"' not in text and 'source="health"' in text

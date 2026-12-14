@@ -13,6 +13,7 @@ class Settings:
     read_token: str = ""     # every GET
     retention_days: int = 365
     backup_dir: str = "/backups"
+    owntracks_url: str = ""  # empty: no location arrival metric
 
 
 def get_settings() -> Settings:
@@ -25,4 +26,5 @@ def get_settings() -> Settings:
         read_token=env.get("PERSONAL_DATA_READ_TOKEN", ""),
         retention_days=int(env.get("PERSONAL_DATA_RETENTION_DAYS") or 365),
         backup_dir=env.get("PERSONAL_DATA_BACKUP_DIR", "/backups"),
+        owntracks_url=env.get("PERSONAL_DATA_OWNTRACKS_URL", ""),
     )

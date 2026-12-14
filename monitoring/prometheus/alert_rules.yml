@@ -241,6 +241,16 @@ groups:
           summary: "No {{ $labels.source }} data for 36 hours"
           description: "The Mac collector may not be running or may have lost Full Disk Access. Check its launchd job and spool directory."
 
+      - alert: PersonalDataLocationStale
+        expr: (time() - personal_data_last_arrival_timestamp_seconds{source="location"} > 48 * 3600) or absent(personal_data_last_arrival_timestamp_seconds{source="location"})
+        for: 1h
+        labels:
+          severity: warning
+          category: availability
+        annotations:
+          summary: "No location from OwnTracks for 48 hours"
+          description: "Check OwnTracks on the phone (location Always, monitoring Significant changes, VPN when away) and the owntracks-recorder container."
+
       - alert: PersonalDataBackupStale
         expr: (time() - personal_data_last_backup_timestamp_seconds > 36 * 3600) or absent(personal_data_last_backup_timestamp_seconds)
         for: 1h
