@@ -56,6 +56,8 @@ services:
       - "traefik.http.routers.grafana.entrypoints=websecure"
       - "traefik.http.routers.grafana.tls=true"
       # Using file provider certificate (wildcard from certbot)
+      # On two networks: without this Traefik may pick the one it cannot reach (504).
+      - "traefik.docker.network=home-server-stack_homeserver"
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
       # Security: VPN/Local access only - monitoring dashboards should never be public
       # Note: Using admin-secure-no-ratelimit because Grafana dashboards make many API calls per panel
