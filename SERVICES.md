@@ -176,6 +176,36 @@ alert fires after 3 days. Design: `docs/superpowers/specs/2026-10-07-odd-jobs-de
 
 `personal-data` stores data the owner's devices send: iPhone health (Health Auto Export app, `POST /ingest/health`) and Mac screen time, Safari/YouTube history and podcasts (collector in the dotfiles repo, `POST /ingest/usage`). It runs on its own PostgreSQL (`personal-data-postgres`, not shared with Immich); `personal-data-backup` writes a nightly `pg_dump` to `data/personal-data/backups` (newest 14 kept, local only). Rows older than one year are deleted nightly. Access: `https://data.${DOMAIN}` (home/VPN only) with a bearer token per use (ingest, summary, read); only `/health` is open, and `/metrics` is not routed through Traefik. Alerts (`PersonalData*`) fire when a source or the backup goes stale. One-time directory prep is in `docker-compose.personal-data.yml`. Design: `docs/superpowers/specs/2026-12-01-personal-data-service-design.md`.
 
+##### Restore
+
+Run these on the server, inside the backup container (`docker exec -it personal-data-backup sh`):
+
+```bash
+export PGPASSWORD="$POSTGRES_PASSWORD"
+H="-h personal-data-postgres -U personal_data"
+ls -1t /backups/*.dump                      # newest first; pick one
+f=/backups/personal-data-YYYY-MM-DD.dump
+```
+
+Check a backup without touching live data:
+
+```bash
+createdb $H restore_test
+pg_restore $H --exit-on-error --dbname restore_test $f
+psql $H -d restore_test -c '\dt'            # tables present
+dropdb $H restore_test
+```
+
+To replace the live database, first `docker stop personal-data` on the server. This **deletes the current data**:
+
+```bash
+dropdb $H personal_data
+createdb $H personal_data
+pg_restore $H --exit-on-error --dbname personal_data $f
+```
+
+Then `docker start personal-data`.
+
 ### Kitchen Kiosk
 
 #### Kitchen Kiosk API
