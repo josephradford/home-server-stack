@@ -7,6 +7,7 @@ from prometheus_client.core import GaugeMetricFamily
 
 from personal_data import db
 from personal_data.config import Settings
+from personal_data.location import latest_fix
 
 
 class _Collector:
@@ -26,6 +27,10 @@ class _Collector:
             row = conn.execute("SELECT last_success FROM job_runs WHERE job = 'retention'").fetchone()
             if row:
                 retention.add_metric([], row["last_success"].timestamp())
+        # Location stays in the OwnTracks recorder; ask it at scrape time.
+        fix = latest_fix(self.settings.owntracks_url)
+        if fix is not None:
+            arrivals.add_metric(["location"], fix)
         yield arrivals
         yield retention
 

@@ -125,13 +125,14 @@ Restored from dotfiles history, with these changes:
 
 - Certificate checking on (the old `curl -k` goes).
 - Failed uploads are spooled under `~/.local/state/`, not `/tmp`, and replayed.
-- CSV is produced with `sqlite3 -csv`, replacing hand-escaped commas.
-- Safari and Podcasts databases are read with `.backup`, so recent rows held in
-  the write-ahead log are included.
+- The collector is a Python script; CSV comes from the `csv` module, replacing
+  hand-escaped commas, and only Python needs Full Disk Access.
+- Databases are read through SQLite's backup API, so recent rows held in the
+  write-ahead log are included.
 - Away from home and the VPN, uploads wait in the spool. A day is re-collected
   for up to 7 days.
 
-Full Disk Access is granted per program, so both the shell and Python need it.
+Full Disk Access is granted per program; here that is Python.
 
 ## Monitoring
 
@@ -140,7 +141,8 @@ Prometheus alerts when an
 expected source is older than its threshold (screen time and Safari: 36 hours,
 allowing for a sleeping Mac; health: 24 hours), and when the newest backup is
 older than 36 hours. Podcasts and YouTube are not expected daily and do not
-alert.
+alert. Location alerts after 48 hours: the service reads the newest fix time
+(never coordinates) from the OwnTracks recorder when Prometheus scrapes it.
 
 ## Testing
 
