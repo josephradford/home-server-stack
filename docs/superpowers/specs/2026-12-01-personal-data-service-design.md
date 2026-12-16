@@ -104,6 +104,10 @@ Same tables as today, with these changes:
 - Uploads are idempotent. Screen time replaces the whole day per device; other
   sources upsert.
 - Schema changes are numbered SQL files applied at startup.
+- Sleep rows carry a `kind`: `segment` (one per stage interval, keyed by start
+  time) or `night` (the per-stage total for a night). Stage names are lowercase:
+  `core`, `deep`, `rem`, `awake`, `asleep`, `inbed`. Readers use segments for
+  stage detail and night rows for totals, and never add the two together.
 
 ### Retention
 
