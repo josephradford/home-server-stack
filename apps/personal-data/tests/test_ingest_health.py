@@ -60,3 +60,39 @@ def test_empty_payload_is_ok_and_not_an_arrival(client, conn):
 def test_non_object_body_is_rejected(client):
     r = client.post("/ingest/health", json=[1, 2], headers=bearer("ing"))
     assert r.status_code == 422
+
+
+def _sleep(*entries):
+    return {"data": {"metrics": [{"name": "sleep_analysis", "data": list(entries)}]}}
+
+
+def _segment(value, start, end):
+    return {"date": "2026-12-16 00:00:00 +1100", "value": value, "startDate": start,
+            "endDate": end, "source": "Apple Watch"}
+
+
+SEGMENTS = _sleep(
+    _segment("Core", "2026-12-15 23:00:00 +1100", "2026-12-15 23:30:00 +1100"),
+    _segment("Core", "2026-12-16 01:00:00 +1100", "2026-12-16 01:20:00 +1100"),
+)
+
+
+def test_two_segments_of_one_stage_are_both_stored(client, conn):
+    client.post("/ingest/health", json=SEGMENTS, headers=bearer("ing"))
+    assert count(conn, "sleep_phases") == 2
+
+
+def test_resending_sleep_does_not_duplicate(client, conn):
+    for _ in range(2):
+        assert client.post("/ingest/health", json=SEGMENTS, headers=bearer("ing")).status_code == 200
+    assert count(conn, "sleep_phases") == 2
+
+
+def test_night_total_and_segments_coexist(client, conn):
+    total = {"data": {"metrics": [{"name": "sleep_analysis", "aggregatedSleepAnalyses": [{
+        "sleepStart": "2026-12-15 23:00:00 +1100", "sleepEnd": "2026-12-16 07:00:00 +1100",
+        "source": "Apple Watch", "core": 4.0}]}]}}
+    client.post("/ingest/health", json=SEGMENTS, headers=bearer("ing"))
+    client.post("/ingest/health", json=total, headers=bearer("ing"))
+    rows = conn.execute("SELECT kind, count(*) AS n FROM sleep_phases GROUP BY kind ORDER BY kind").fetchall()
+    assert [(r["kind"], r["n"]) for r in rows] == [("night", 1), ("segment", 2)]

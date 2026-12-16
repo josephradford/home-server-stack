@@ -5,7 +5,7 @@ import psycopg
 
 COLUMNS = {
     "health_metrics": ["date", "metric", "value", "source", "recorded_at"],
-    "sleep_phases": ["date", "phase", "hours", "start_time", "end_time", "source"],
+    "sleep_phases": ["date", "phase", "kind", "hours", "start_time", "end_time", "source"],
     "workouts": ["date", "workout_type", "duration_minutes", "active_energy_kj",
                  "avg_heart_rate", "max_heart_rate", "start_time"],
     "state_of_mind": ["date", "valence", "kind", "valence_classification", "labels",
@@ -20,7 +20,7 @@ COLUMNS = {
 
 KEYS = {
     "health_metrics": ["date", "metric", "source", "recorded_at"],
-    "sleep_phases": ["date", "phase", "source"],
+    "sleep_phases": ["date", "phase", "source", "kind", "start_time"],
     "workouts": ["date", "start_time"],
     "state_of_mind": ["date", "recorded_at"],
     "medications": ["date", "medication", "recorded_at"],
