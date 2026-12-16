@@ -1,4 +1,6 @@
-from personal_data.ingest.health_parser import parse_health_payload
+import pytest
+
+from personal_data.ingest.health_parser import normalise_phase, parse_health_payload
 
 
 def test_parse_basic_metrics():
@@ -66,10 +68,11 @@ def test_parse_sleep_inline_phases():
     }
     result = parse_health_payload(payload)
     assert len(result["sleep_phases"]) == 2
-    assert result["sleep_phases"][0]["phase"] == "asleepCore"
+    assert result["sleep_phases"][0]["phase"] == "core"
     assert result["sleep_phases"][0]["hours"] == 2.5
-    assert result["sleep_phases"][1]["phase"] == "asleepDeep"
+    assert result["sleep_phases"][1]["phase"] == "deep"
     assert result["sleep_phases"][1]["hours"] == 1.5
+    assert {p["kind"] for p in result["sleep_phases"]} == {"segment"}
 
 
 def test_parse_sleep_aggregated():
@@ -100,6 +103,7 @@ def test_parse_sleep_aggregated():
     assert phases["rem"] == 1.8
     assert phases["awake"] == 0.5
     assert result["sleep_phases"][0]["date"] == "2026-04-29"
+    assert {p["kind"] for p in result["sleep_phases"]} == {"night"}
 
 
 def test_parse_sleep_data_entries_as_analyses():
@@ -534,10 +538,9 @@ def test_parse_sleep_unsummarised_phase_records():
     }
     result = parse_health_payload(payload)
     phases = {p["phase"]: p for p in result["sleep_phases"]}
-    assert "asleepCore" in phases
-    assert phases["asleepCore"]["hours"] == 3.2
-    assert "asleepDeep" in phases
-    assert phases["asleepDeep"]["hours"] == 1.5
+    assert phases["core"]["hours"] == 3.2
+    assert phases["deep"]["hours"] == 1.5
+    assert {p["kind"] for p in phases.values()} == {"segment"}
 
 
 def test_parse_sleep_unsummarised_no_qty_uses_duration():
@@ -562,5 +565,38 @@ def test_parse_sleep_unsummarised_no_qty_uses_duration():
     }
     result = parse_health_payload(payload)
     assert len(result["sleep_phases"]) == 1
-    assert result["sleep_phases"][0]["phase"] == "asleepREM"
+    assert result["sleep_phases"][0]["phase"] == "rem"
     assert result["sleep_phases"][0]["hours"] == 2.0
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("Core", "core"), ("HKCategoryValueSleepAnalysis.asleepCore", "core"), ("asleepDeep", "deep"),
+    ("HKCategoryValueSleepAnalysis.asleepREM", "rem"), ("REM", "rem"), ("Awake", "awake"),
+    ("inBed", "inbed"), ("HKCategoryValueSleepAnalysis.inBed", "inbed"),
+    ("asleepUnspecified", "asleep"), ("asleep", "asleep"), ("Mystery", "mystery"),
+])
+def test_normalise_phase(raw, expected):
+    assert normalise_phase(raw) == expected
+
+
+def _segment(value, start, end):
+    return {"date": "2026-12-16 00:00:00 +1100", "value": value, "startDate": start, "endDate": end,
+            "source": "Apple Watch"}
+
+
+def test_two_segments_of_one_stage_are_both_returned():
+    payload = {"data": {"metrics": [{"name": "sleep_analysis", "data": [
+        _segment("Core", "2026-12-15 23:00:00 +1100", "2026-12-15 23:30:00 +1100"),
+        _segment("Core", "2026-12-16 01:00:00 +1100", "2026-12-16 01:20:00 +1100"),
+    ]}]}}
+    rows = parse_health_payload(payload)["sleep_phases"]
+    assert [(r["phase"], r["kind"], r["hours"]) for r in rows] == [
+        ("core", "segment", 0.5), ("core", "segment", pytest.approx(1 / 3))]
+    assert rows[0]["start_time"] != rows[1]["start_time"]
+
+
+def test_unknown_stage_is_kept_not_dropped():
+    payload = {"data": {"metrics": [{"name": "sleep_analysis", "data": [
+        _segment("Mystery", "2026-12-16 01:00:00 +1100", "2026-12-16 02:00:00 +1100")]}]}}
+    rows = parse_health_payload(payload)["sleep_phases"]
+    assert [(r["phase"], r["hours"]) for r in rows] == [("mystery", 1.0)]

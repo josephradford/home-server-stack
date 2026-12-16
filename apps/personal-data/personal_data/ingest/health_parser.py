@@ -88,6 +88,18 @@ def _extract_qty(value) -> float | None:
     return None
 
 
+_PHASE_PREFIX = "HKCategoryValueSleepAnalysis."
+_PHASE_ALIASES = {"asleepcore": "core", "asleepdeep": "deep", "asleeprem": "rem",
+                  "asleepunspecified": "asleep"}
+
+
+def normalise_phase(value: str) -> str:
+    """One lowercase name per sleep stage; unknown names are kept, lowercased."""
+    name = value[len(_PHASE_PREFIX):] if value.startswith(_PHASE_PREFIX) else value
+    name = name.lower()
+    return _PHASE_ALIASES.get(name, name)
+
+
 def _extract_named_stages(analysis: dict, date: str, source: str) -> list[dict]:
     """Extract named sleep stage fields (core, deep, rem, etc.) from an analysis entry."""
     rows = []
@@ -107,7 +119,8 @@ def _extract_named_stages(analysis: dict, date: str, source: str) -> list[dict]:
                 rows.append(
                     {
                         "date": date,
-                        "phase": stage,
+                        "phase": normalise_phase(stage),
+                        "kind": "night",
                         "hours": float(val),
                         "start_time": start_utc,
                         "end_time": end_utc,
@@ -150,10 +163,7 @@ def _process_sleep(metric: dict) -> list[dict]:
 
         # 2a: entries with sleepAnalysis sub-arrays (summarised inline HK phases)
         for phase_entry in entry.get("sleepAnalysis", []):
-            phase = phase_entry.get("value", "")
-            prefix = "HKCategoryValueSleepAnalysis."
-            if phase.startswith(prefix):
-                phase = phase[len(prefix) :]
+            phase = normalise_phase(phase_entry.get("value", ""))
 
             hours = _hours_between(
                 phase_entry.get("startDate", ""), phase_entry.get("endDate", "")
@@ -162,6 +172,7 @@ def _process_sleep(metric: dict) -> list[dict]:
                 {
                     "date": date,
                     "phase": phase,
+                    "kind": "segment",
                     "hours": hours,
                     "start_time": _parse_datetime(phase_entry.get("startDate", "")),
                     "end_time": _parse_datetime(phase_entry.get("endDate", "")),
@@ -172,9 +183,7 @@ def _process_sleep(metric: dict) -> list[dict]:
         # 2b: entries that ARE phase records (unsummarised — value/qty/startDate/endDate)
         phase_value = entry.get("value", "")
         if phase_value and entry.get("startDate"):
-            prefix = "HKCategoryValueSleepAnalysis."
-            if phase_value.startswith(prefix):
-                phase_value = phase_value[len(prefix) :]
+            phase_value = normalise_phase(phase_value)
             hours = entry.get("qty")
             if hours is None:
                 hours = _hours_between(
@@ -186,6 +195,7 @@ def _process_sleep(metric: dict) -> list[dict]:
                 {
                     "date": date,
                     "phase": phase_value,
+                    "kind": "segment",
                     "hours": hours,
                     "start_time": _parse_datetime(entry.get("startDate", "")),
                     "end_time": _parse_datetime(entry.get("endDate", "")),
