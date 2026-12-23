@@ -31,7 +31,10 @@ route:
     - match:
         severity: warning
       receiver: 'warning-alerts'
-      repeat_interval: 30m
+      # First email goes out ~group_wait after the alert fires; while it stays
+      # unresolved, re-notify only once a day. (Resolved emails still send at once.)
+      group_wait: 10s
+      repeat_interval: 24h
 
 receivers:
   # Catches anything that doesn't match a severity route below (e.g. `info`
