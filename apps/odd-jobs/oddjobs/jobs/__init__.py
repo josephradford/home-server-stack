@@ -8,6 +8,8 @@ from typing import Protocol
 
 import httpx
 
+from oddjobs.adapters.mail import Mailer
+
 
 @dataclass(frozen=True)
 class JobContext:
@@ -18,6 +20,7 @@ class JobContext:
     feeds_path: Path | None = None  # digest: one RSS URL per line
     ingest_dir: Path | None = None  # digest: where the EPUB lands (CWA ingest)
     data_dir: Path | None = None  # digest: persistent state (seen items)
+    mailer: Mailer | None = None  # digest: heads-up email; None means off
 
 
 @dataclass(frozen=True)
