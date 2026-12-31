@@ -25,6 +25,13 @@ services:
       DOMAIN: ${DOMAIN}
       ODD_JOBS_RUN_AT: ${ODD_JOBS_RUN_AT:-04:00}
       ODD_JOBS_DIGEST_RUN_AT: ${ODD_JOBS_DIGEST_RUN_AT:-05:00}
+      # Heads-up email when a digest is built; reuses the alert mail settings.
+      ALERT_SMTP_HOST: ${ALERT_SMTP_HOST:-}
+      ALERT_SMTP_PORT: ${ALERT_SMTP_PORT:-587}
+      ALERT_SMTP_USERNAME: ${ALERT_SMTP_USERNAME:-}
+      ALERT_SMTP_PASSWORD: ${ALERT_SMTP_PASSWORD:-}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
     volumes:
       - ./data/odd-jobs:/data               # state.db, out/*.ics (the served calendars), digest-seen.json
       - ./config/odd-jobs:/config:ro        # calendars.yaml

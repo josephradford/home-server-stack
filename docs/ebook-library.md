@@ -5,6 +5,10 @@ Self-hosted EPUB/PDF library (`cwa`, Calibre-Web-Automated) at
 curated RSS feed list into one EPUB per day (daily at `ODD_JOBS_DIGEST_RUN_AT`, default 05:00).
 CWA is defined in `docker-compose.library.yml`; the digest in `docker-compose.jobs.yml`.
 
+When a digest has new posts, a short email with the count per feed goes to
+`ALERT_EMAIL_TO`, sent with the `ALERT_SMTP_*` settings. If sending fails, the book
+is still added and the status page shows `email failed`; the email is not retried.
+
 A Kobo Clara BW (bought separately) syncs wirelessly from `cwa` over home
 Wi-Fi. The Kobo doesn't run WireGuard, so sync only works on the home
 network — USB sideloading remains a fallback that always works.

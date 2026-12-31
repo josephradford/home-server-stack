@@ -130,7 +130,25 @@ class DigestJob:
         )
         # State is saved only after the EPUB is in place, so a failed write retries next run.
         seen_path.write_text(json.dumps(sorted(seen)))
-        return JobResult(detail=f"{post_count} posts from {len(by_source)} feeds{failure_note}")
+        email_note = self._notify(ctx, by_source, post_count)
+        return JobResult(detail=f"{post_count} posts from {len(by_source)} feeds{failure_note}{email_note}")
+
+    @staticmethod
+    def _notify(ctx, by_source, post_count) -> str:
+        """Email a heads-up. The book is already saved, so a failure is only reported."""
+        if ctx.mailer is None:
+            return ""
+        counts = "\n".join(f"{source}: {len(posts)}" for source, posts in by_source.items())
+        plural = "s" if post_count != 1 else ""
+        try:
+            ctx.mailer.send(
+                f"Reading list: {post_count} new post{plural}",
+                f"A new reading list has been added to your library.\n\n{counts}\n",
+            )
+        except Exception as e:  # noqa: BLE001 - a mail outage must not fail the digest
+            log.warning("heads-up email failed: %s", e)
+            return ", email failed"
+        return ""
 
     @staticmethod
     def _build_book(day, by_source, truncated, post_count) -> epub.EpubBook:

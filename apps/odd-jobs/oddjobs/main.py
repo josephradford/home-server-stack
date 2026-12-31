@@ -8,6 +8,7 @@ from datetime import time
 from pathlib import Path
 
 from oddjobs.adapters.http import make_client
+from oddjobs.adapters.mail import mailer_from_env
 from oddjobs.config import load_config
 from oddjobs.core.scheduler import Scheduler
 from oddjobs.core.server import build_app
@@ -41,6 +42,7 @@ def create_app():
         feeds_path=feeds_path,
         ingest_dir=ingest_dir,
         data_dir=data_dir,
+        mailer=mailer_from_env(os.environ),
     )
     # The scheduler needs the timezone for "04:00 local"; fall back to the server default.
     try:

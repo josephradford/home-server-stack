@@ -1,5 +1,6 @@
 import json
 import zipfile
+from dataclasses import replace
 from datetime import time
 
 import httpx
@@ -160,3 +161,37 @@ def test_epub_has_cover_and_series_metadata(tmp_path):
         opf = z.read("EPUB/content.opf").decode()
     assert 'name="calibre:series" content="Reading list"' in opf
     assert 'name="cover"' in opf
+
+
+class FakeMailer:
+    def __init__(self, error=None):
+        self.sent = []
+        self.error = error
+
+    def send(self, subject, body):
+        if self.error:
+            raise self.error
+        self.sent.append((subject, body))
+
+
+def test_emails_a_heads_up_only_when_there_are_new_posts(tmp_path):
+    feed = rss("Blog A", [("Post 1", "https://a.example/1", "x"), ("Post 2", "https://a.example/2", "y")])
+    mailer = FakeMailer()
+    ctx = replace(make_ctx(tmp_path, serve({"https://a.example/feed": feed})), mailer=mailer)
+    DigestJob().run(ctx)
+    DigestJob().run(ctx)  # nothing new: no second email
+    [(subject, body)] = mailer.sent
+    assert subject == "Reading list: 2 new posts"
+    assert "Blog A: 2" in body
+
+
+def test_email_failure_keeps_the_book_and_is_reported(tmp_path):
+    feed = rss("Blog A", [("Post 1", "https://a.example/1", "x")])
+    ctx = replace(
+        make_ctx(tmp_path, serve({"https://a.example/feed": feed})),
+        mailer=FakeMailer(error=OSError("smtp down")),
+    )
+    result = DigestJob().run(ctx)
+    assert result.detail == "1 posts from 1 feeds, email failed"
+    assert len(epubs(ctx)) == 1
+    assert DigestJob().run(ctx).detail == "Nothing new"
